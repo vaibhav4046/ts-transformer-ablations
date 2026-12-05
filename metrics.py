@@ -29,6 +29,20 @@ def dm_test(loss_a: np.ndarray, loss_b: np.ndarray, h: int) -> tuple[float, floa
     return float(stat), float(p)
 
 
+def holm(p_values) -> list[float]:
+    """Holm-Bonferroni adjusted p-values (step-down, controls family-wise error rate).
+
+    Returned in the input order; reject H_i at level alpha iff adjusted p_i <= alpha.
+    """
+    p = np.asarray(p_values, dtype=np.float64)
+    m = len(p)
+    order = np.argsort(p, kind="stable")
+    stepped = np.maximum.accumulate((m - np.arange(m)) * p[order])
+    adj = np.empty(m)
+    adj[order] = np.minimum(stepped, 1.0)
+    return adj.tolist()
+
+
 def mean_std(xs) -> tuple[float, float]:
     a = np.asarray(xs, dtype=np.float64)
     return float(a.mean()), float(a.std(ddof=1)) if len(a) > 1 else 0.0

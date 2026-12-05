@@ -11,7 +11,7 @@ import matplotlib
 import numpy as np
 
 from data import make_splits
-from metrics import dm_test, mean_std
+from metrics import dm_test, holm, mean_std
 from models import TRAINED
 from run_all import DATASETS, HORIZONS, SEEDS, SWEEP
 from train import RUNS, SEQ_LEN
@@ -67,6 +67,10 @@ def main() -> None:
                 dms[key][f"patchtst_vs_{m}"] = {"dm_stat": stat, "p_value": p,
                                                 "patchtst_better": stat < 0}
             errs[key] = error_analysis(ds, h, cache)
+    # Holm-Bonferroni over every DM test in the study (all settings x all comparisons)
+    flat = [t for per_key in dms.values() for t in per_key.values()]
+    for t, p_adj in zip(flat, holm([t["p_value"] for t in flat])):
+        t["p_holm"] = p_adj
     (RES / "summary.json").write_text(json.dumps(summary, indent=1))
     (RES / "dm_tests.json").write_text(json.dumps(dms, indent=1))
     (RES / "error_analysis.json").write_text(json.dumps(errs, indent=1))
@@ -117,7 +121,9 @@ def write_tables(summary, dms, errs) -> None:
     for m in ORDER:
         lines.append(f"| {m} | " + " | ".join(
             f"{summary[k][m]['test_mae_mean']:.4f} ± {summary[k][m]['test_mae_std']:.4f}" for k in keys) + " |")
-    lines += ["", "## Ablations: % change in test MSE vs full patchtst (positive = worse); DM p-value", "",
+    n_tests = sum(len(v) for v in dms.values())
+    lines += ["", "## Ablations: % change in test MSE vs full patchtst (positive = worse); DM p-value, raw and "
+              f"Holm-Bonferroni adjusted over all {n_tests} DM tests", "",
               "| variant | " + " | ".join(keys) + " |", "|---" * (len(keys) + 1) + "|"]
     for m in ORDER:
         if m == "patchtst":
@@ -125,8 +131,8 @@ def write_tables(summary, dms, errs) -> None:
         cells = []
         for k in keys:
             d = 100 * (summary[k][m]["test_mse_mean"] / summary[k]["patchtst"]["test_mse_mean"] - 1)
-            p = dms[k][f"patchtst_vs_{m}"]["p_value"]
-            cells.append(f"{d:+.1f}% (p={p:.3g})")
+            t = dms[k][f"patchtst_vs_{m}"]
+            cells.append(f"{d:+.1f}% (p={t['p_value']:.3g}, Holm p={t['p_holm']:.3g})")
         lines.append(f"| {m} | " + " | ".join(cells) + " |")
     lines += ["", "## Cost", "", "| model | params | lr | mean train s (ETTh1/H96) | mean train s (ETTm1/H336) |",
               "|---|---|---|---|---|"]
