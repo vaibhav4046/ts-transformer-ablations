@@ -16,6 +16,17 @@ Datasets: ETTh1 and ETTm1, horizons 96 and 336, look-back 336. Baselines: naive,
 | channel_mix | 0.4533 ± 0.0020 | 0.5207 ± 0.0048 | 0.3356 ± 0.0041 | 0.4227 ± 0.0098 |
 | no_attn | 0.3733 ± 0.0031 | 0.4319 ± 0.0041 | 0.3078 ± 0.0034 | 0.3756 ± 0.0023 |
 
+Significance uses Diebold-Mariano tests against the full transformer, with raw and Holm-Bonferroni adjusted p-values (over all 36 tests) in [`results/dm_tests.json`](results/dm_tests.json) and [`results/tables.md`](results/tables.md). After adjustment, only channel mixing and the naive baselines differ significantly from it at 0.05.
+
+## Limitations
+
+- **ETT only.** Two datasets from the same electricity-transformer source, 7 channels, one look-back (336). Results may not transfer.
+- **Light tuning.** The learning rate was picked from 3 values using seed 0 at H=96 only, then reused for H=336; other hyperparameters were fixed.
+- **DM tests on seed-averaged losses.** They test the 5-seed ensemble mean, not a single trained model.
+- **Multiple comparisons.** 36 DM tests were run. Earlier versions reported raw p-values only; Holm-Bonferroni adjusted p-values are now reported alongside them, and several nominally significant ablation effects (e.g. `no_attn` on ETTh1 H336, raw p=0.010) do not survive.
+
+More in [REPORT.md §6](REPORT.md#6-limitations).
+
 ## Reproduce
 
 ```

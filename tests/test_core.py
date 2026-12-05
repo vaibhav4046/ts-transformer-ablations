@@ -8,7 +8,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from data import Windows, split_borders, standardize  # noqa: E402
-from metrics import dm_test, mean_std  # noqa: E402
+from metrics import dm_test, holm, mean_std  # noqa: E402
 from models import (TRAINED, VARIANTS, DLinear, PatchConfig, PatchTransformer, RevIN,  # noqa: E402
                     build, n_patches, naive_last, seasonal_naive)
 
@@ -142,3 +142,14 @@ def test_dm_noise_not_significant():
 def test_mean_std():
     m, s = mean_std([1.0, 2.0, 3.0])
     assert m == 2.0 and s == pytest.approx(1.0)
+
+
+def test_holm_hand_computed():
+    # sorted: 0.005*4=0.02, 0.01*3=0.03, 0.03*2=0.06, 0.04*1=0.04 -> monotone max gives 0.06
+    assert holm([0.01, 0.04, 0.03, 0.005]) == pytest.approx([0.03, 0.06, 0.06, 0.02])
+
+
+def test_holm_caps_at_one_and_never_below_raw():
+    raw = [0.2, 0.5, 0.9, 0.01]
+    adj = holm(raw)
+    assert all(a >= r for a, r in zip(adj, raw)) and max(adj) == 1.0
